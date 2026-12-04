@@ -7,258 +7,41 @@
   <title>躲障碍物</title>
   <style>
     * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      padding: 16px 12px;
-      display: grid;
-      place-items: center;
-      background: #111827;
-      color: #fff;
-      font-family: system-ui, sans-serif;
-      text-align: center;
-    }
-
+    body { margin: 0; min-height: 100vh; min-height: 100svh; padding: 16px 12px; display: grid; place-items: center; background: #111827; color: #fff; font-family: system-ui, sans-serif; text-align: center; }
     .game { width: min(100%, 420px); }
     h1 { margin: 0 0 6px; font-size: clamp(24px, 7vw, 32px); }
     .help { margin: 0 0 12px; color: #cbd5e1; font-size: 14px; }
-
-    canvas {
-      display: block;
-      width: min(90vw, 400px, calc((100svh - 190px) * 2 / 3));
-      height: auto;
-      margin: 0 auto;
-      background: #e5e7eb;
-      border: 4px solid white;
-      border-radius: 10px;
-      touch-action: none;
-    }
-
-    .controls {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 14px;
-      margin: 12px auto 0;
-    }
-
-    button {
-      min-width: 76px;
-      min-height: 48px;
-      padding: 8px 16px;
-      border: 0;
-      border-radius: 12px;
-      background: #334155;
-      color: white;
-      font: inherit;
-      font-size: 20px;
-      font-weight: 700;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
+    canvas { display: block; width: min(90vw, 400px, calc((100svh - 190px) * 2 / 3)); height: auto; margin: 0 auto; background: #e5e7eb; border: 4px solid white; border-radius: 10px; touch-action: none; }
+    .controls { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 12px auto 0; }
+    button { min-width: 76px; min-height: 48px; padding: 8px 16px; border: 0; border-radius: 12px; background: #334155; color: white; font: inherit; font-size: 20px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
     button:active { background: #475569; transform: scale(.97); }
     #pauseButton { min-width: 112px; font-size: 16px; }
-    .note { margin: 8px 0 0; color: #94a3b8; font-size: 12px; }
-
-    @media (max-height: 560px) and (orientation: landscape) {
-      body { padding: 6px; }
-      h1 { font-size: 22px; }
-      .help { margin-bottom: 6px; }
-      canvas { width: min(44vw, calc((100svh - 120px) * 2 / 3)); }
-      .controls { margin-top: 6px; }
-      button { min-height: 40px; }
-    }
   </style>
 </head>
 <body>
   <main class="game">
-    <h1>躲障碍物</h1>
-    <p class="help">键盘 ← → 移动，P 暂停；手机按住左右按钮</p>
-    <canvas id="game" width="400" height="600" aria-label="躲障碍物游戏"></canvas>
-    <div class="controls" aria-label="游戏控制">
-      <button id="leftButton" aria-label="向左移动">◀</button>
-      <button id="pauseButton" type="button">暂停</button>
-      <button id="rightButton" aria-label="向右移动">▶</button>
-    </div>
-    <p class="note">游戏结束后按空格再来一次</p>
+    <h1>躲障碍物</h1><p class="help">键盘 ← → 移动，Esc 暂停；手机按住左右按钮</p>
+    <canvas id="game" width="400" height="600"></canvas>
+    <div class="controls"><button id="leftButton">◀</button><button id="pauseButton">暂停</button><button id="rightButton">▶</button></div>
   </main>
-
   <script>
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-    const pauseButton = document.getElementById("pauseButton");
-
-    const player = { x: 180, y: 540, width: 40, height: 40, speed: 360 };
-    const keys = Object.create(null);
-    let obstacles = [];
-    let score = 0;
-    let bestScore = readBestScore();
-    let gameOver = false;
-    let paused = false;
-    let spawnTimer = 0;
-    let previousTime = 0;
-
-    function readBestScore() {
-      try { return Number(localStorage.getItem("dodgeBestScore")) || 0; }
-      catch { return 0; }
-    }
-
-    function saveBestScore() {
-      if (score > bestScore) {
-        bestScore = score;
-        try { localStorage.setItem("dodgeBestScore", String(bestScore)); }
-        catch { /* 本地存储不可用时，当前游戏仍可正常玩。 */ }
-      }
-    }
-
-    function restart() {
-      obstacles = [];
-      score = 0;
-      gameOver = false;
-      paused = false;
-      spawnTimer = 0;
-      player.x = (canvas.width - player.width) / 2;
-      keys.ArrowLeft = false;
-      keys.ArrowRight = false;
-      pauseButton.textContent = "暂停";
-      draw();
-    }
-
-    function togglePause() {
-      if (gameOver) return;
-      paused = !paused;
-      keys.ArrowLeft = false;
-      keys.ArrowRight = false;
-      pauseButton.textContent = paused ? "继续" : "暂停";
-      draw();
-    }
-
-    addEventListener("keydown", event => {
-      if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-      if (event.repeat) return;
-
-      if (event.code === "Space" && gameOver) {
-        restart();
-        return;
-      }
-      if (event.key.toLowerCase() === "p") {
-        togglePause();
-        return;
-      }
-      keys[event.key] = true;
-    });
-
-    addEventListener("keyup", event => { keys[event.key] = false; });
-    addEventListener("blur", () => {
-      keys.ArrowLeft = false;
-      keys.ArrowRight = false;
-    });
-    pauseButton.addEventListener("click", togglePause);
-
-    function bindHoldButton(id, key) {
-      const button = document.getElementById(id);
-      button.addEventListener("pointerdown", event => {
-        event.preventDefault();
-        button.setPointerCapture(event.pointerId);
-        keys[key] = true;
-      });
-      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        button.addEventListener(name, () => { keys[key] = false; });
-      }
-    }
-    bindHoldButton("leftButton", "ArrowLeft");
-    bindHoldButton("rightButton", "ArrowRight");
-
-    function spawnObstacle() {
-      const width = 30 + Math.random() * 50;
-      obstacles.push({
-        x: Math.random() * (canvas.width - width),
-        y: -40,
-        width,
-        height: 30,
-        speed: 180 + Math.random() * 180 + Math.min(score * 2, 120)
-      });
-    }
-
-    function hits(a, b) {
-      return a.x < b.x + b.width && a.x + a.width > b.x &&
-        a.y < b.y + b.height && a.y + a.height > b.y;
-    }
-
-    function update(deltaTime) {
-      if (keys.ArrowLeft || keys.a || keys.A) player.x -= player.speed * deltaTime;
-      if (keys.ArrowRight || keys.d || keys.D) player.x += player.speed * deltaTime;
-      player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
-
-      spawnTimer += deltaTime;
-      if (spawnTimer >= Math.max(0.28, 0.65 - score * 0.004)) {
-        spawnObstacle();
-        spawnTimer = 0;
-      }
-
-      for (let i = obstacles.length - 1; i >= 0; i--) {
-        const obstacle = obstacles[i];
-        obstacle.y += obstacle.speed * deltaTime;
-        if (hits(player, obstacle)) {
-          gameOver = true;
-          saveBestScore();
-          keys.ArrowLeft = false;
-          keys.ArrowRight = false;
-          pauseButton.textContent = "暂停";
-          break;
-        }
-        if (obstacle.y > canvas.height) {
-          obstacles.splice(i, 1);
-          score++;
-          saveBestScore();
-        }
-      }
-    }
-
-    function drawOverlay(title, line1, line2 = "") {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.76)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "white";
-      ctx.textAlign = "center";
-      ctx.font = "bold 38px system-ui";
-      ctx.fillText(title, canvas.width / 2, 265);
-      ctx.font = "21px system-ui";
-      ctx.fillText(line1, canvas.width / 2, 315);
-      if (line2) ctx.fillText(line2, canvas.width / 2, 355);
-      ctx.textAlign = "left";
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#2563eb";
-      ctx.fillRect(player.x, player.y, player.width, player.height);
-      ctx.fillStyle = "#ef4444";
-      for (const obstacle of obstacles) ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-
-      ctx.fillStyle = "#111827";
-      ctx.font = "bold 20px system-ui";
-      ctx.textAlign = "left";
-      ctx.fillText(`得分：${score}`, 14, 30);
-      ctx.fillText(`历史最高：${bestScore}`, 14, 56);
-
-      if (gameOver) drawOverlay("游戏结束", `得分：${score}　最高：${bestScore}`, "按空格再来一次");
-      else if (paused) drawOverlay("已暂停", "点击“继续”或按 P 继续");
-    }
-
-    function loop(time) {
-      const deltaTime = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
-      previousTime = time;
-      if (!gameOver && !paused) update(deltaTime);
-      draw();
-      requestAnimationFrame(loop);
-    }
-
-    draw();
-    requestAnimationFrame(loop);
+    const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),pauseButton=document.getElementById("pauseButton");
+    const player={x:180,y:540,width:40,height:40,speed:360},keys=Object.create(null);
+    let obstacles=[],score=0,bestScore=readBestScore(),gameOver=false,paused=false,spawnTimer=0,previousTime=0;
+    function readBestScore(){try{return Number(localStorage.getItem("dodgeBestScore"))||0}catch{return 0}}
+    function saveBestScore(){if(score>bestScore){bestScore=score;try{localStorage.setItem("dodgeBestScore",String(bestScore))}catch{}}}
+    function restart(){obstacles=[];score=0;gameOver=false;paused=false;spawnTimer=0;player.x=(canvas.width-player.width)/2;keys.ArrowLeft=false;keys.ArrowRight=false;pauseButton.textContent="暂停";draw()}
+    function togglePause(){if(gameOver){restart();return}paused=!paused;keys.ArrowLeft=false;keys.ArrowRight=false;pauseButton.textContent=paused?"继续":"暂停";draw()}
+    addEventListener("keydown",event=>{if(["ArrowLeft","ArrowRight"," "].includes(event.key))event.preventDefault();if(event.repeat)return;if(event.code=== "Space"&&gameOver){restart();return}if(event.key=== "Escape"){togglePause();return}keys[event.key]=true});
+    addEventListener("keyup",event=>{keys[event.key]=false});pauseButton.addEventListener("click",togglePause);
+    function bindHoldButton(id,key){const button=document.getElementById(id);button.addEventListener("pointerdown",event=>{event.preventDefault();button.setPointerCapture(event.pointerId);keys[key]=true});for(const name of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(name,()=>{keys[key]=false})}
+    bindHoldButton("leftButton","ArrowLeft");bindHoldButton("rightButton","ArrowRight");
+    function spawnObstacle(){const width=30+Math.random()*50;obstacles.push({x:Math.random()*(canvas.width-width),y:-40,width,height:30,speed:180+Math.random()*180+Math.min(score*2,120)})}
+    function hits(a,b){return a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y}
+    function update(dt){if(keys.ArrowLeft||keys.a||keys.A)player.x-=player.speed*dt;if(keys.ArrowRight||keys.d||keys.D)player.x+=player.speed*dt;player.x=Math.max(0,Math.min(canvas.width-player.width,player.x));spawnTimer+=dt;if(spawnTimer>=Math.max(.28,.65-score*.004)){spawnObstacle();spawnTimer=0}for(let i=obstacles.length-1;i>=0;i--){const o=obstacles[i];o.y+=o.speed*dt;if(hits(player,o)){gameOver=true;saveBestScore();keys.ArrowLeft=false;keys.ArrowRight=false;pauseButton.textContent="再来一次";break}if(o.y>canvas.height){obstacles.splice(i,1);score++;saveBestScore()}}}
+    function drawOverlay(title,line1){ctx.fillStyle="rgba(0,0,0,.76)";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle="white";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(title,canvas.width/2,265);ctx.font="21px system-ui";ctx.fillText(line1,canvas.width/2,315);ctx.textAlign="left"}
+    function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle="#2563eb";ctx.fillRect(player.x,player.y,player.width,player.height);ctx.fillStyle="#ef4444";for(const o of obstacles)ctx.fillRect(o.x,o.y,o.width,o.height);ctx.fillStyle="#111827";ctx.font="bold 20px system-ui";ctx.textAlign="left";ctx.fillText(`得分：${score}`,14,30);ctx.fillText(`历史最高：${bestScore}`,14,56);if(gameOver)drawOverlay("游戏结束",`得分：${score}　最高：${bestScore}`);else if(paused)drawOverlay("已暂停","按 Esc 或点击“继续”")}
+    function loop(time){const dt=previousTime?Math.min((time-previousTime)/1000,.05):0;previousTime=time;if(!gameOver&&!paused)update(dt);draw();requestAnimationFrame(loop)}draw();requestAnimationFrame(loop);
   </script>
 </body>
 </html>

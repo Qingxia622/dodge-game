@@ -7,91 +7,33 @@
   <title>躲障碍物</title>
   <style>
     * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      padding: 16px 12px;
-      display: grid;
-      place-items: center;
-      background: #111827;
-      color: #fff;
-      font-family: system-ui, sans-serif;
-      text-align: center;
-    }
-
+    body { margin: 0; min-height: 100vh; min-height: 100svh; padding: 16px 12px; display: grid; place-items: center; background: #111827; color: #fff; font-family: system-ui, sans-serif; text-align: center; }
     .game { width: min(100%, 420px); }
     h1 { margin: 0 0 6px; font-size: clamp(24px, 7vw, 32px); }
     .help { margin: 0 0 12px; color: #cbd5e1; font-size: 14px; }
-
-    canvas {
-      display: block;
-      width: min(90vw, 400px, calc((100svh - 190px) * 2 / 3));
-      height: auto;
-      margin: 0 auto;
-      background: #e5e7eb;
-      border: 4px solid white;
-      border-radius: 10px;
-      touch-action: none;
-    }
-
-    .controls {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 14px;
-      margin: 12px auto 0;
-    }
-
-    button {
-      min-width: 76px;
-      min-height: 48px;
-      padding: 8px 16px;
-      border: 0;
-      border-radius: 12px;
-      background: #334155;
-      color: white;
-      font: inherit;
-      font-size: 20px;
-      font-weight: 700;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
+    canvas { display: block; width: min(90vw, 400px, calc((100svh - 190px) * 2 / 3)); height: auto; margin: 0 auto; background: #e5e7eb; border: 4px solid white; border-radius: 10px; touch-action: none; }
+    .controls { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 12px auto 0; }
+    button { min-width: 76px; min-height: 48px; padding: 8px 16px; border: 0; border-radius: 12px; background: #334155; color: white; font: inherit; font-size: 20px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
     button:active { background: #475569; transform: scale(.97); }
     #pauseButton { min-width: 112px; font-size: 16px; }
     .note { margin: 8px 0 0; color: #94a3b8; font-size: 12px; }
-
-    @media (max-height: 560px) and (orientation: landscape) {
-      body { padding: 6px; }
-      h1 { font-size: 22px; }
-      .help { margin-bottom: 6px; }
-      canvas { width: min(44vw, calc((100svh - 120px) * 2 / 3)); }
-      .controls { margin-top: 6px; }
-      button { min-height: 40px; }
-    }
   </style>
 </head>
 <body>
   <main class="game">
     <h1>躲障碍物</h1>
-    <p class="help">键盘 ← → 移动，P 暂停；手机按住左右按钮</p>
+    <p class="help">键盘 ← → 移动，Esc 暂停；手机按住左右按钮</p>
     <canvas id="game" width="400" height="600" aria-label="躲障碍物游戏"></canvas>
-    <div class="controls" aria-label="游戏控制">
+    <div class="controls">
       <button id="leftButton" aria-label="向左移动">◀</button>
       <button id="pauseButton" type="button">暂停</button>
       <button id="rightButton" aria-label="向右移动">▶</button>
     </div>
-    <p class="note">游戏结束后按空格再来一次</p>
   </main>
-
   <script>
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
     const pauseButton = document.getElementById("pauseButton");
-
     const player = { x: 180, y: 540, width: 40, height: 40, speed: 360 };
     const keys = Object.create(null);
     let obstacles = [];
@@ -110,8 +52,7 @@
     function saveBestScore() {
       if (score > bestScore) {
         bestScore = score;
-        try { localStorage.setItem("dodgeBestScore", String(bestScore)); }
-        catch { /* 本地存储不可用时，当前游戏仍可正常玩。 */ }
+        try { localStorage.setItem("dodgeBestScore", String(bestScore)); } catch {}
       }
     }
 
@@ -129,7 +70,10 @@
     }
 
     function togglePause() {
-      if (gameOver) return;
+      if (gameOver) {
+        restart();
+        return;
+      }
       paused = !paused;
       keys.ArrowLeft = false;
       keys.ArrowRight = false;
@@ -140,15 +84,8 @@
     addEventListener("keydown", event => {
       if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (event.repeat) return;
-
-      if (event.code === "Space" && gameOver) {
-        restart();
-        return;
-      }
-      if (event.key.toLowerCase() === "p") {
-        togglePause();
-        return;
-      }
+      if (event.code === "Space" && gameOver) { restart(); return; }
+      if (event.key === "Escape") { togglePause(); return; }
       keys[event.key] = true;
     });
 
@@ -176,10 +113,8 @@
     function spawnObstacle() {
       const width = 30 + Math.random() * 50;
       obstacles.push({
-        x: Math.random() * (canvas.width - width),
-        y: -40,
-        width,
-        height: 30,
+        x: Math.random() * (canvas.width - width), y: -40,
+        width, height: 30,
         speed: 180 + Math.random() * 180 + Math.min(score * 2, 120)
       });
     }
@@ -208,7 +143,7 @@
           saveBestScore();
           keys.ArrowLeft = false;
           keys.ArrowRight = false;
-          pauseButton.textContent = "暂停";
+          pauseButton.textContent = "再来一次";
           break;
         }
         if (obstacle.y > canvas.height) {
@@ -219,7 +154,7 @@
       }
     }
 
-    function drawOverlay(title, line1, line2 = "") {
+    function drawOverlay(title, line1) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.76)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "white";
@@ -228,7 +163,6 @@
       ctx.fillText(title, canvas.width / 2, 265);
       ctx.font = "21px system-ui";
       ctx.fillText(line1, canvas.width / 2, 315);
-      if (line2) ctx.fillText(line2, canvas.width / 2, 355);
       ctx.textAlign = "left";
     }
 
@@ -245,8 +179,8 @@
       ctx.fillText(`得分：${score}`, 14, 30);
       ctx.fillText(`历史最高：${bestScore}`, 14, 56);
 
-      if (gameOver) drawOverlay("游戏结束", `得分：${score}　最高：${bestScore}`, "按空格再来一次");
-      else if (paused) drawOverlay("已暂停", "点击“继续”或按 P 继续");
+      if (gameOver) drawOverlay("游戏结束", `得分：${score}　最高：${bestScore}`);
+      else if (paused) drawOverlay("已暂停", "按 Esc 或点击“继续”");
     }
 
     function loop(time) {
