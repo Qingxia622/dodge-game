@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>躲障碍物</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #111827;
+      color: white;
+      font-family: system-ui, sans-serif;
+      text-align: center;
+    }
+
+    canvas {
+      display: block;
+      background: #e5e7eb;
+      border: 4px solid white;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <h1>躲障碍物</h1>
+    <p>按 ← 和 → 移动，避开红色方块</p>
+    <canvas id="game" width="400" height="600"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const player = { x: 180, y: 540, width: 40, height: 40, speed: 7 };
+    let obstacles = [];
+    let score = 0;
+    let gameOver = false;
+    const keys = {};
+
+    addEventListener("keydown", event => {
+      keys[event.key] = true;
+      if (gameOver && event.key === "Enter") restart();
+    });
+
+    addEventListener("keyup", event => {
+      keys[event.key] = false;
+    });
+
+    function restart() {
+      obstacles = [];
+      score = 0;
+      gameOver = false;
+      player.x = 180;
+      requestAnimationFrame(loop);
+    }
+
+    function spawnObstacle() {
+      const width = 30 + Math.random() * 50;
+      obstacles.push({
+        x: Math.random() * (canvas.width - width),
+        y: -40,
+        width,
+        height: 30,
+        speed: 3 + Math.random() * 4
+      });
+    }
+
+    function hits(a, b) {
+      return a.x < b.x + b.width &&
+             a.x + a.width > b.x &&
+             a.y < b.y + b.height &&
+             a.y + a.height > b.y;
+    }
+
+    let spawnTimer = 0;
+
+    function update() {
+      if (keys.ArrowLeft) player.x -= player.speed;
+      if (keys.ArrowRight) player.x += player.speed;
+
+      player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+
+      spawnTimer++;
+      if (spawnTimer > 35) {
+        spawnObstacle();
+        spawnTimer = 0;
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obstacle = obstacles[i];
+        obstacle.y += obstacle.speed;
+
+        if (hits(player, obstacle)) {
+          gameOver = true;
+        }
+
+        if (obstacle.y > canvas.height) {
+          obstacles.splice(i, 1);
+          score++;
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+
+      ctx.fillStyle = "#ef4444";
+      obstacles.forEach(obstacle => {
+        ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+      });
+
+      ctx.fillStyle = "#111827";
+      ctx.font = "24px system-ui";
+      ctx.fillText(`得分：${score}`, 15, 35);
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.font = "40px system-ui";
+        ctx.fillText("游戏结束", canvas.width / 2, 280);
+        ctx.font = "24px system-ui";
+        ctx.fillText(`得分：${score}`, canvas.width / 2, 330);
+        ctx.fillText("按 Enter 重新开始", canvas.width / 2, 380);
+        ctx.textAlign = "start";
+      }
+    }
+
+    function loop() {
+      if (!gameOver) {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      } else {
+        draw();
+      }
+    }
+
+    loop();
+  </script>
+</body>
+</html>
